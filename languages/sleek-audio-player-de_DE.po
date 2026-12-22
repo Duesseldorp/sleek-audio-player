@@ -452,38 +452,6 @@ msgstr "Breites Layout:"
 msgid "iFrame (external):"
 msgstr "iFrame (extern):"
 
-#: includes/class-player.php:1341
-msgid "Embed Codes"
-msgstr "Einbettungscodes"
-
-#: includes/class-player.php:1344
-msgid "Shortcode:"
-msgstr "Shortcode:"
-
-#: includes/class-player.php:1348 includes/class-player.php:1357
-msgid "Shortcode copied!"
-msgstr "Shortcode kopiert!"
-
-#: includes/class-player.php:1353
-msgid "Shortcode (Wide Layout):"
-msgstr "Shortcode (Breites Layout):"
-
-#: includes/class-player.php:1362
-msgid "iFrame Embed:"
-msgstr "iFrame-Einbettung:"
-
-#: includes/class-player.php:1364
-msgid "Embed code copied!"
-msgstr "Einbettungscode kopiert!"
-
-#: includes/class-player.php:1366
-msgid "For external websites"
-msgstr "Für externe Websites"
-
-#: includes/class-player.php:1369
-msgid "Embed codes will be shown after publishing."
-msgstr "Einbettungscodes erscheinen nach dem Veröffentlichen."
-
 #: includes/class-player.php:1541
 msgid "No playlist ID specified."
 msgstr "Keine Playlist-ID angegeben."

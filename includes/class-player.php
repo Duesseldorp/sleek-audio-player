@@ -1614,68 +1614,6 @@ class SleekAudio_Player {
     }
 
     /**
-     * Streaming Links Metabox
-     */
-    public function render_streaming_metabox($post) {
-        $spotify = get_post_meta($post->ID, '_sap_spotify', true);
-        $apple = get_post_meta($post->ID, '_sap_apple', true);
-        $amazon = get_post_meta($post->ID, '_sap_amazon', true);
-        $soundcloud = get_post_meta($post->ID, '_sap_soundcloud', true);
-        ?>
-        <p>
-            <label><strong>Spotify:</strong></label>
-            <input type="url" name="sap_spotify" value="<?php echo esc_url($spotify); ?>" style="width:100%;" placeholder="https://open.spotify.com/..." />
-        </p>
-        <p>
-            <label><strong>Apple Music:</strong></label>
-            <input type="url" name="sap_apple" value="<?php echo esc_url($apple); ?>" style="width:100%;" placeholder="https://music.apple.com/..." />
-        </p>
-        <p>
-            <label><strong>Amazon Music:</strong></label>
-            <input type="url" name="sap_amazon" value="<?php echo esc_url($amazon); ?>" style="width:100%;" placeholder="https://music.amazon.com/..." />
-        </p>
-        <p>
-            <label><strong>SoundCloud:</strong></label>
-            <input type="url" name="sap_soundcloud" value="<?php echo esc_url($soundcloud); ?>" style="width:100%;" placeholder="https://soundcloud.com/..." />
-        </p>
-        
-        <?php if ($post->post_status === 'publish') : ?>
-        <hr style="margin: 20px 0;">
-        <h4 style="margin-bottom: 10px;">📋 <?php echo esc_html__('Embed Codes', 'sleek-audio-player'); ?></h4>
-        
-        <p>
-            <label><strong><?php echo esc_html__('Shortcode:', 'sleek-audio-player'); ?></strong></label>
-            <input type="text" 
-                   value='[sleek_player id="<?php echo esc_attr( $post->ID ); ?>"]' 
-                   readonly 
-                   onclick="this.select(); document.execCommand('copy'); alert('<?php echo esc_js(__('Shortcode copied!', 'sleek-audio-player')); ?>');"
-                   style="width:100%; background:#f0f0f0; cursor:pointer;" />
-        </p>
-        
-        <p>
-            <label><strong><?php echo esc_html__('Shortcode (Wide Layout):', 'sleek-audio-player'); ?></strong></label>
-            <input type="text" 
-                   value='[sleek_player id="<?php echo esc_attr( $post->ID ); ?>" layout="wide"]' 
-                   readonly 
-                   onclick="this.select(); document.execCommand('copy'); alert('<?php echo esc_js(__('Shortcode copied!', 'sleek-audio-player')); ?>');"
-                   style="width:100%; background:#f0f0f0; cursor:pointer;" />
-        </p>
-        
-        <p>
-            <label><strong><?php echo esc_html__('iFrame Embed:', 'sleek-audio-player'); ?></strong></label>
-            <textarea readonly 
-                      onclick="this.select(); document.execCommand('copy'); alert('<?php echo esc_js(__('Embed code copied!', 'sleek-audio-player')); ?>');"
-                      style="width:100%; height:60px; background:#f0f0f0; cursor:pointer; font-size:11px;">&lt;iframe src="<?php echo esc_url(add_query_arg('embed', '1', get_permalink($post->ID))); ?>" width="100%" height="400" frameborder="0" allow="autoplay"&gt;&lt;/iframe&gt;</textarea>
-            <span class="description"><?php echo esc_html__('For external websites', 'sleek-audio-player'); ?></span>
-        </p>
-        <?php else : ?>
-        <p class="description" style="margin-top:15px;"><em><?php echo esc_html__('Embed codes will be shown after publishing.', 'sleek-audio-player'); ?></em></p>
-        <?php endif; ?>
-        
-        <?php
-    }
-
-    /**
      * Save Meta
      */
     public function save_meta($post_id) {
