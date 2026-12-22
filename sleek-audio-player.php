@@ -94,43 +94,6 @@ function sleekaudio_validate_tracks($tracks) {
     return $validated;
 }
 
-/**
- * Safe database query wrapper with fallback for older WordPress versions
- * @param string $query SQL query
- * @param mixed ...$args Query arguments
- * @return mixed Query result or false on error
- */
-function sleekaudio_db_query($query, ...$args) {
-    global $wpdb;
-    
-    try {
-        // Check if using %i placeholder (WP 6.2+)
-        if (strpos($query, '%i') !== false) {
-            // Check WordPress version for %i support
-            global $wp_version;
-            if (version_compare($wp_version, '6.2', '<')) {
-                // Fallback: Replace %i with backtick-escaped table name
-                // This is a simplified fallback - works for single table queries
-                $query = preg_replace('/%i/', '`' . esc_sql($args[0]) . '`', $query, 1);
-                array_shift($args);
-                if (!empty($args)) {
-                    // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query is built safely above with esc_sql
-                    return $wpdb->prepare($query, ...$args);
-                }
-                return $query;
-            }
-        }
-        
-        if (!empty($args)) {
-            // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Variable query with proper placeholders
-            return $wpdb->prepare($query, ...$args);
-        }
-        return $query;
-    } catch (Exception $e) {
-        sleekaudio_log('Database query error', $e->getMessage());
-        return false;
-    }
-}
 define('SLEEKAUDIO_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('SLEEKAUDIO_PLUGIN_URL', plugin_dir_url(__FILE__));
 

@@ -57,8 +57,6 @@ class SleekAudio_Waveform_Manager {
      * Get all audio attachments used in playlists
      */
     public function get_playlist_audio_attachments() {
-        global $wpdb;
-        
         $playlists = get_posts(array(
             'post_type' => 'sap_playlist',
             'posts_per_page' => -1,
@@ -174,7 +172,12 @@ class SleekAudio_Waveform_Manager {
     }
     
     /**
-     * AJAX: Analyze single waveform (server-side with getID3)
+     * AJAX: Where to fetch a file for analysis
+     *
+     * The peaks are computed in the browser (Web Audio API) and saved through
+     * ajax_save_waveform(). This handler only checks that the file exists and
+     * hands out its URL. It once had a server-side branch behind it that was
+     * never implemented and always fell through to this answer.
      */
     public function ajax_analyze_waveform() {
         check_ajax_referer('sap_waveform_nonce', 'nonce');
@@ -190,36 +193,10 @@ class SleekAudio_Waveform_Manager {
             wp_send_json_error(__('File not found', 'sleek-audio-player'));
         }
         
-        // Try server-side analysis (basic approach using file sampling)
-        $peaks = $this->analyze_audio_file($file_path);
-        
-        if ($peaks) {
-            self::save_waveform($attachment_id, $peaks);
-            wp_send_json_success(array('peaks' => $peaks, 'method' => 'server'));
-        } else {
-            // Return URL for client-side analysis
-            wp_send_json_success(array(
-                'needs_client_analysis' => true,
-                'url' => wp_get_attachment_url($attachment_id),
-            ));
-        }
-    }
-    
-    /**
-     * Analyze audio file server-side
-     * Basic approach: read MP3 frame headers to estimate amplitude
-     */
-    private function analyze_audio_file($file_path) {
-        // Check for getID3 (comes with WordPress)
-        if (!function_exists('wp_read_audio_metadata')) {
-            require_once ABSPATH . 'wp-admin/includes/media.php';
-        }
-        
-        $ext = strtolower(pathinfo($file_path, PATHINFO_EXTENSION));
-        
-        // For now, return null to trigger client-side analysis
-        // Server-side MP3 parsing is complex without FFmpeg
-        return null;
+        wp_send_json_success(array(
+            'needs_client_analysis' => true,
+            'url' => wp_get_attachment_url($attachment_id),
+        ));
     }
     
     /**
@@ -469,7 +446,7 @@ class SleekAudio_Waveform_Manager {
                     $text.text(sapI18n.analyzing.replace('%1$s', i + 1).replace('%2$s', pending.length));
                     
                     try {
-                        // First try server-side
+                        // Ask where the file is, then analyse it here in the browser
                         const response = await $.post(ajaxurl, {
                             action: 'sap_analyze_waveform',
                             nonce: nonce,
@@ -492,11 +469,6 @@ class SleekAudio_Waveform_Manager {
                                 drawMiniWaveform(canvas, peaks);
                                 sapMarkAnalyzed(item.row);
                             }
-                        } else if (response.success && response.data.peaks) {
-                            // Server-side worked
-                            const canvas = item.row.find('.sap-mini-waveform')[0];
-                            drawMiniWaveform(canvas, response.data.peaks);
-                            sapMarkAnalyzed(item.row);
                         }
                     } catch (e) {
                         console.error('Error analyzing', item.id, e);
@@ -535,7 +507,7 @@ class SleekAudio_Waveform_Manager {
                     $text.text(sapI18n.analyzing.replace('%1$s', i + 1).replace('%2$s', allFiles.length));
                     
                     try {
-                        // First try server-side
+                        // Ask where the file is, then analyse it here in the browser
                         const response = await $.post(ajaxurl, {
                             action: 'sap_analyze_waveform',
                             nonce: nonce,
@@ -558,11 +530,6 @@ class SleekAudio_Waveform_Manager {
                                 drawMiniWaveform(canvas, peaks);
                                 sapMarkAnalyzed(item.row);
                             }
-                        } else if (response.success && response.data.peaks) {
-                            // Server-side worked
-                            const canvas = item.row.find('.sap-mini-waveform')[0];
-                            drawMiniWaveform(canvas, response.data.peaks);
-                            sapMarkAnalyzed(item.row);
                         }
                     } catch (e) {
                         console.error('Error analyzing', item.id, e);
