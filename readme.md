@@ -222,6 +222,7 @@ Fixes from a code review of 2.15.0. Most of these failed silently, which is why 
   - On a page with several players only the player named by `?playlist=` follows the link. All of them used to jump to track N, scroll and start
   - The page's own query string is kept. On sites with plain permalinks (`?page_id=12`) a shared link used to open the front page
 - **Translations:** "Link copied!" in the player and the track count in the block editor preview were hardcoded English
+- Marked as tested with WordPress 7.2: the end-to-end suite runs against the current WordPress release and passes
 - 15 new end-to-end tests cover all of the above except the streaming endpoint, which needs real attachments (see DEVELOPMENT.md)
 
 ### Version 2.15.0 (2026-09-14)
