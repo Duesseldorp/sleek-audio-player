@@ -1406,8 +1406,10 @@ class SleekAudio_Player {
      * render_player() instead.
      */
     public function maybe_enqueue_assets() {
-        $this->register_assets();
-
+        // No register_assets() up here: registering builds the active
+        // theme's CSS, which reads the themes table. Done for every page,
+        // that was a database query on pages without any player.
+        // enqueue_assets() registers when a player is actually there.
         if (is_singular('sap_playlist')) {
             $this->enqueue_assets();
             return;

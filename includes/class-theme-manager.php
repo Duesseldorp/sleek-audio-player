@@ -21,6 +21,13 @@ class SleekAudio_Theme_Manager {
     
     private static $instance = null;
     private $table_name;
+
+    /**
+     * Schema version of the themes table, stored in the option
+     * sap_db_version once the table is known to exist. Raise it when the
+     * schema changes; the next request then runs create_table() again.
+     */
+    const DB_VERSION = '1';
     
     // Default theme colors (standard theme)
     public static $default_theme = array(
@@ -84,6 +91,14 @@ class SleekAudio_Theme_Manager {
      */
     private function maybe_create_table() {
         global $wpdb;
+
+        // Checked once, then remembered. This runs in the constructor, so on
+        // every request: asking the database each time cost one query per
+        // page view on the whole site, player or not. Options are loaded
+        // with the page anyway, so the remembered answer costs nothing.
+        if (get_option('sap_db_version') === self::DB_VERSION) {
+            return;
+        }
         
         // Check if table exists
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- one-time schema existence check for the plugin's custom table; not a data query
@@ -91,6 +106,8 @@ class SleekAudio_Theme_Manager {
         
         if (!$table_exists) {
             self::create_table();
+        } else {
+            update_option('sap_db_version', self::DB_VERSION);
         }
     }
     
@@ -140,6 +157,14 @@ class SleekAudio_Theme_Manager {
             }
         } catch (Exception $e) {
             sleekaudio_log('Error checking/inserting default theme', $e->getMessage());
+        }
+
+        // See maybe_create_table(): stop asking - but only once the table
+        // really is there. dbDelta() does not report a failed CREATE, and
+        // remembering a table that was never made would end the retries.
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- one-time schema existence check for the plugin's custom table; not a data query
+        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table_name)) === $table_name) {
+            update_option('sap_db_version', self::DB_VERSION);
         }
         
         return true;

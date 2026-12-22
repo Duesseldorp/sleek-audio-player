@@ -123,7 +123,10 @@ Versioning: patch for fixes, minor for new features **or behavior changes**
 
 Frontend assets load **only on pages that render a player**:
 
-- `register_assets()` registers (never enqueues) style + script
+- `register_assets()` registers (never enqueues) style + script. It is called
+  only from `enqueue_assets()`: registering builds the active theme's CSS,
+  which reads the themes table, so doing it on every page cost a query on
+  pages without a player (fixed in 2.16.1, pinned by a test)
 - `maybe_enqueue_assets()` (on `wp_enqueue_scripts`) enqueues early only when a
   player is detectable: `is_singular('sap_playlist')`, `has_shortcode`, `has_block`
 - `render_player()` late-enqueues for page-builder/widget/template rendering and
@@ -224,7 +227,7 @@ complies", not "it plays audio".
 ### End-to-end tests
 
 `tests/e2e/` drives a real browser against a real WordPress instance
-(`@wordpress/env` in Docker) on every push. 74 tests covering:
+(`@wordpress/env` in Docker) on every push. 76 tests covering:
 
 - **Playback**: starts, **track transitions at the end of a song** (the
   regression that shipped five times), next/previous, durations rendering
@@ -261,6 +264,10 @@ complies", not "it plays audio".
   embed view loads the configured Umami script.
   `tests/mu-plugins/sap-e2e-umami.php` configures Umami only on requests
   carrying `?e2e_umami=1`
+- **Database load**: a page without a player runs no query against the themes
+  table, a page with one runs at most one.
+  `tests/mu-plugins/sap-e2e-queries.php` records the queries only on requests
+  carrying `?e2e_queries=1`
 - **Labels**: no menu label is empty or renders `undefined`, every control has
   a non-empty accessible name, the track count uses the plural form. The suite
   runs in English, so it guards the plumbing, not the German wording — that

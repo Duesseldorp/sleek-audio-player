@@ -11,7 +11,7 @@ Built for music, podcasts and playlists – with strong UX, clean SEO and reliab
 
 👉 Product page & background: https://www.duesseldorp.de/sleek-audio-player/
 
-**Current Version:** 2.16.0
+**Current Version:** 2.16.1
 
 ---
 
@@ -203,6 +203,19 @@ What is checked, how, and what is not — so the claim can be judged rather than
 This is deliberately not a claim of WCAG 2.1 AA conformance. It is a list of what is checked and what is not.
 
 ## Changelog
+
+### Version 2.16.1 (2026-12-22)
+
+Maintenance release. Nothing a visitor can see changes.
+
+- **Two database queries fewer on every page without a player, one fewer on pages with one.**
+  - The theme manager asked the database on every request whether its table exists (`SHOW TABLES`). The answer is now remembered in the option `sap_db_version` and only asked again when it is missing; the option is removed on uninstall
+  - `maybe_enqueue_assets()` registered the player's assets on every page, and registering builds the active colour scheme's CSS from the themes table. Assets are now registered only when a player is there, which is the moment they are enqueued anyway
+- **Removed code that nothing called**, in a commit of its own without any change in behaviour:
+  - `render_streaming_metabox()`, a meta box that was never registered and whose fields were never saved. Its eight strings left the translation files
+  - `sleekaudio_db_query()`, a helper without a caller
+  - `analyze_audio_file()`, a server-side waveform analysis that always returned nothing. The AJAX action `sap_analyze_waveform` and its response are unchanged
+- A new end-to-end test counts the queries against the themes table: none on a page without a player, at most one with a player
 
 ### Version 2.16.0 (2026-12-22)
 
