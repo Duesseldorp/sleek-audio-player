@@ -89,3 +89,27 @@ test.describe("Asset loading", () => {
     expect(schema).toContain("E2E Track One");
   });
 });
+
+test.describe("Database load", () => {
+  // ?e2e_queries=1 makes tests/mu-plugins/sap-e2e-queries.php report how many
+  // queries of the request touched the plugin's themes table. Until 2.16.1 a
+  // page without a player ran two: one asking whether the table exists and
+  // one loading the active colour scheme.
+  async function themeQueries(page, path) {
+    await page.goto(path + "?e2e_queries=1");
+    const meta = page.locator('meta[name="sap-e2e-theme-queries"]');
+    await expect(meta, "the query counter did not run").toHaveCount(1);
+    return Number(await meta.getAttribute("content"));
+  }
+
+  test("a page without a player does not query the themes table", async ({ page }) => {
+    expect(await themeQueries(page, "/no-player-page/")).toBe(0);
+  });
+
+  test("a page with a player reads its colour scheme with one query", async ({ page }) => {
+    expect(await themeQueries(page, "/player-page/")).toBe(1);
+    // ...and the scheme still arrives: the inline CSS carries its variables
+    const css = await page.locator("#sleek-audio-player-inline-css").textContent();
+    expect(css).toContain("--sap-accent");
+  });
+});

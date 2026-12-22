@@ -6,7 +6,7 @@ Plugin URI: https://www.duesseldorp.de/sleek-audio-player
 Tags: audio, music, player, playlist, mp3
 Requires at least: 5.0
 Tested up to: 7.2
-Stable tag: 2.16.0
+Stable tag: 2.16.1
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -274,6 +274,10 @@ Known gaps, stated plainly:
 This is not a claim of WCAG 2.1 AA conformance - it is a list of what is verified and what is not.
 
 == Changelog ==
+
+= 2.16.1 =
+* ⚡ Pages without a player no longer cost two database queries. The plugin used to check on every page view whether its themes table exists and to load the active colour scheme, player or not. A page with a player now needs one query instead of two
+* 🧹 Removed code that nothing used: an unregistered meta box, an unused database helper and a server-side waveform analysis that was never implemented. No functional change
 
 = 2.16.0 =
 * 💬 The player's messages over the cover appear again: the reason a track failed to load, the loading spinner, "Link copied!" after sharing and the visualizer name. They were attached to an element that does not exist, so none was ever shown

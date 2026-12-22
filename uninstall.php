@@ -24,6 +24,7 @@ $wpdb->query( "DROP TABLE IF EXISTS `{$sleekaudio_table_name}`" );
 
 // Delete options
 delete_option('sap_active_theme_id');
+delete_option('sap_db_version');
 delete_option('sap_cdn_url');
 delete_option('sap_umami_tracking');
 delete_option('sap_umami_script_url');
