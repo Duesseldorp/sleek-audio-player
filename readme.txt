@@ -6,7 +6,7 @@ Plugin URI: https://www.duesseldorp.de/sleek-audio-player
 Tags: audio, music, player, playlist, mp3
 Requires at least: 5.0
 Tested up to: 7.1
-Stable tag: 2.15.0
+Stable tag: 2.16.0
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -188,7 +188,7 @@ In the player's More menu, use "Embed Player" to generate embed codes with live 
 This plugin does not connect to any external service by default. Two **optional, opt-in** integrations exist; both are disabled until a site administrator actively configures them:
 
 **Umami Analytics** (optional)
-If the administrator enables "Umami Analytics" in the plugin settings and enters the URL of an Umami instance (self-hosted or Umami Cloud) plus a website ID, the player sends playback events (play, complete, download - containing track title, artist, and track position, no visitor-identifying data added by this plugin) to that Umami instance from the visitor's browser. No data is sent as long as the feature is disabled (default).
+If the administrator enables "Umami Analytics" in the plugin settings and enters the URL of an Umami instance (self-hosted or Umami Cloud) plus a website ID, the player sends playback events (play, complete, download, share - containing track title, artist, and track position, no visitor-identifying data added by this plugin) to that Umami instance from the visitor's browser. In the embed view (the iframe used on other websites) the plugin loads the Umami script from the configured URL for this purpose; on the site's own pages it uses the Umami script the site already loads. No data is sent as long as the feature is disabled (default).
 Umami is an open-source, privacy-focused analytics tool: https://umami.is/ - Privacy policy: https://umami.is/privacy - Terms: https://umami.is/terms
 If a self-hosted Umami instance is configured, data goes only to the administrator's own server.
 
@@ -274,6 +274,16 @@ Known gaps, stated plainly:
 This is not a claim of WCAG 2.1 AA conformance - it is a list of what is verified and what is not.
 
 == Changelog ==
+
+= 2.16.0 =
+* 💬 The player's messages over the cover appear again: the reason a track failed to load, the loading spinner, "Link copied!" after sharing and the visualizer name. They were attached to an element that does not exist, so none was ever shown
+* 🔒 A password-protected playlist no longer shows its player above the password form, and a draft, private or trashed playlist is no longer rendered for visitors through a shortcode or block. Editors still see their own drafts
+* 📊 Umami: the script URL and website ID from the settings are now actually used. The embed view loads the script, so players embedded on other sites are tracked. The share event also respects the tracking switch
+* 🗑️ The last track of a playlist can be deleted. Saving an empty track list used to keep the old one
+* 🔐 URL protection: links stay valid for 24 hours instead of one (filter `sleekaudio_stream_token_lifetime`), so cached pages and long-open tabs keep playing. The endpoint serves audio files only and answers an invalid range with 416
+* 🧱 The player starts even when the browser blocks site storage, as it often does for embedded players
+* 🔗 On a page with several players, a shared link moves only the player it names. Shared links keep the page's own query string, which fixes them on sites with plain permalinks
+* 🌍 "Link copied!" and the track count in the block editor preview are translatable
 
 = 2.15.0 =
 * 🖼️ With All in One SEO, a shared song shows that song again: its title and cover instead of the page. The player hands both to the tags AIOSEO prints, so there is still exactly one preview image

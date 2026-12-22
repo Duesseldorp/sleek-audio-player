@@ -40,6 +40,27 @@
         return value === undefined ? text : text.replace('%s', value);
     }
     
+    /**
+     * localStorage that cannot throw.
+     *
+     * Reading window.localStorage raises a SecurityError when the browser
+     * blocks site data - all cookies blocked, or the player embedded in an
+     * iframe on a site whose storage is denied. Unguarded, the first read
+     * aborted initPlayer() and left a dead player. Preferences are a
+     * convenience: without storage the player runs on its defaults.
+     */
+    const sapStore = {
+        get: function(key) {
+            try { return window.localStorage.getItem(key); } catch (e) { return null; }
+        },
+        set: function(key, value) {
+            try { window.localStorage.setItem(key, value); } catch (e) { /* storage blocked or full */ }
+        },
+        remove: function(key) {
+            try { window.localStorage.removeItem(key); } catch (e) { /* storage blocked */ }
+        }
+    };
+
     // === Stability: Safe JSON parse ===
     function safeJsonParse(str, fallback) {
         if (!str) return fallback;
@@ -236,7 +257,7 @@
         let repeatMode = 'off'; // off, track, playlist
         const playbackSpeeds = [1, 1.25, 1.5, 2];
         let currentSpeedIndex = 0;
-        let showRemainingTime = localStorage.getItem('sap_show_remaining') === 'true';
+        let showRemainingTime = sapStore.get('sap_show_remaining') === 'true';
         let userHasInteracted = false;
         let autoplayBlockedByPolicy = false; // true while an auto-advance play() was rejected (e.g. locked screen / backgrounded tab) and is waiting to be resumed
         
@@ -267,7 +288,7 @@
                     position: Math.floor(audio.currentTime),
                     timestamp: now
                 };
-                localStorage.setItem(progressKey, JSON.stringify(data));
+                sapStore.set(progressKey, JSON.stringify(data));
             }
         }
         
@@ -276,13 +297,13 @@
             if (typeof sapSettings === 'undefined' || !sapSettings.rememberPosition) return null;
             
             try {
-                const saved = localStorage.getItem(progressKey);
+                const saved = sapStore.get(progressKey);
                 if (!saved) return null;
                 
                 const data = JSON.parse(saved);
                 // Ignore if older than 30 days
                 if (Date.now() - data.timestamp > 30 * 24 * 60 * 60 * 1000) {
-                    localStorage.removeItem(progressKey);
+                    sapStore.remove(progressKey);
                     return null;
                 }
                 return data;
@@ -292,7 +313,7 @@
         }
         
         function clearProgress() {
-            localStorage.removeItem(progressKey);
+            sapStore.remove(progressKey);
         }
         
         // Update streaming links in More menu based on current track
@@ -408,7 +429,7 @@
 
         // Get visualizer type from settings or localStorage (user preference)
         const visualizerTypes = ['bars', 'mirror', 'circular', 'oscilloscope', 'dots', 'wave', 'pulse', 'circular_bars', 'particles', 'starburst', 'orbits'];
-        let visualizerType = localStorage.getItem('sap_visualizer_type')
+        let visualizerType = sapStore.get('sap_visualizer_type')
             || (typeof sapSettings !== 'undefined' && sapSettings.visualizerType)
             || 'bars';
 
@@ -417,7 +438,7 @@
         // long as the music plays. An explicit choice still wins: cycling it
         // with V or a double click writes to localStorage, which is read first
         // above, so the setting is a default and not a lock.
-        if (!localStorage.getItem('sap_visualizer_type')
+        if (!sapStore.get('sap_visualizer_type')
             && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
             visualizerType = 'off';
         }
@@ -426,7 +447,7 @@
         function cycleVisualizer() {
             const currentIndex = visualizerTypes.indexOf(visualizerType);
             visualizerType = visualizerTypes[(currentIndex + 1) % visualizerTypes.length];
-            localStorage.setItem('sap_visualizer_type', visualizerType);
+            sapStore.set('sap_visualizer_type', visualizerType);
             
             // Show brief feedback
             showVisualizerFeedback(visualizerType);
@@ -452,7 +473,7 @@
             feedback.textContent = '🎵 ' + names[type];
             feedback.style.cssText = 'position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,0.8);color:#fff;padding:8px 16px;border-radius:20px;font-size:14px;z-index:100;pointer-events:none;';
             
-            const coverSection = playerEl.querySelector('.sap-cover-section');
+            const coverSection = playerEl.querySelector('.sap-cover-carousel');
             if (coverSection) {
                 coverSection.appendChild(feedback);
                 setTimeout(() => feedback.remove(), 1000);
@@ -1346,9 +1367,15 @@
             
             // Check for share parameters in URL (?track=X&play=1) or data-autoplay attribute
             const urlParams = new URLSearchParams(window.location.search);
-            const sharedTrack = parseInt(urlParams.get('track'));
+            // A share link names its playlist (?playlist=ID&track=N). On a
+            // page with several players only that one follows the link - the
+            // others used to jump to track N, scroll and start as well. A
+            // link without a playlist keeps addressing every player.
+            const sharedPlaylist = urlParams.get('playlist');
+            const linkIsForThisPlayer = !sharedPlaylist || sharedPlaylist === String(playerEl.dataset.playlistId || '');
+            const sharedTrack = linkIsForThisPlayer ? parseInt(urlParams.get('track')) : NaN;
             const dataAutoplay = playerEl.dataset.autoplay === 'true';
-            const shouldAutoplay = urlParams.get('play') === '1' || dataAutoplay;
+            const shouldAutoplay = (linkIsForThisPlayer && urlParams.get('play') === '1') || dataAutoplay;
             
             // Check for saved progress (only if no URL parameters)
             const savedProgress = loadProgress();
@@ -1833,11 +1860,11 @@
             const coverAnimSubmenu = playerEl.querySelector('.sap-cover-anim-submenu');
             const coverAnimOptions = playerEl.querySelectorAll('.sap-cover-anim-option');
             const coverAnimModes = ['none', 'kenburns', 'vinyl'];
-            let currentCoverAnim = localStorage.getItem('sap_cover_anim') || 'kenburns';
+            let currentCoverAnim = sapStore.get('sap_cover_anim') || 'kenburns';
             
             function setCoverAnimation(mode) {
                 currentCoverAnim = mode;
-                localStorage.setItem('sap_cover_anim', mode);
+                sapStore.set('sap_cover_anim', mode);
                 
                 // Remove all animation classes
                 playerEl.classList.remove('sap-anim-none', 'sap-anim-kenburns', 'sap-vinyl');
@@ -1906,7 +1933,7 @@
             
             // === Adaptive Visualizer Colors ===
             const adaptiveColorBtn = playerEl.querySelector('.sap-adaptive-color');
-            let adaptiveColorsEnabled = localStorage.getItem('sap_adaptive_colors') === 'true';
+            let adaptiveColorsEnabled = sapStore.get('sap_adaptive_colors') === 'true';
             let currentAdaptiveColor = null;
             let colorCache = {}; // Cache extracted colors per image URL
             
@@ -1925,7 +1952,7 @@
             
             function toggleAdaptiveColors() {
                 adaptiveColorsEnabled = !adaptiveColorsEnabled;
-                localStorage.setItem('sap_adaptive_colors', adaptiveColorsEnabled);
+                sapStore.set('sap_adaptive_colors', adaptiveColorsEnabled);
                 updateAdaptiveColorLabel();
                 
                 if (adaptiveColorsEnabled) {
@@ -2258,23 +2285,36 @@
             const track = playlist[currentIndex];
             if (!track) return;
             
-            // Umami tracking
-            if (typeof umami !== 'undefined') {
-                umami.track('share-button', {
-                    track: track.title || '',
-                    artist: track.artist || '',
-                    playlist: playerEl.dataset.playlistId || ''
-                });
-            }
+            // Through trackEvent() like every other event, so switching
+            // tracking off in the settings silences this one too
+            trackEvent('share-button', {
+                track: track.title || '',
+                artist: track.artist || '',
+                playlist: playerEl.dataset.playlistId || ''
+            });
             
             // Get playlist ID for sharing (needed for OG tags on embedded playlists)
             const playlistId = playerEl.dataset.playlistId || '';
             
             // Build share URL with track, playlist ID and autoplay
-            const baseUrl = window.location.href.split('?')[0].split('#')[0];
-            const shareUrl = playlistId 
-                ? `${baseUrl}?playlist=${playlistId}&track=${currentIndex + 1}&play=1`
-                : `${baseUrl}?track=${currentIndex + 1}&play=1`;
+            // The page's own query string is kept: with plain permalinks the
+            // page *is* its query (?page_id=12), and dropping it made the
+            // shared link open the front page instead.
+            let shareUrl;
+            try {
+                const url = new URL(window.location.href);
+                url.hash = '';
+                ['playlist', 'track', 'play'].forEach(name => url.searchParams.delete(name));
+                if (playlistId) url.searchParams.set('playlist', playlistId);
+                url.searchParams.set('track', currentIndex + 1);
+                url.searchParams.set('play', '1');
+                shareUrl = url.toString();
+            } catch (e) {
+                const baseUrl = window.location.href.split('?')[0].split('#')[0];
+                shareUrl = playlistId
+                    ? `${baseUrl}?playlist=${playlistId}&track=${currentIndex + 1}&play=1`
+                    : `${baseUrl}?track=${currentIndex + 1}&play=1`;
+            }
             
             // Format: "Title" by Artist (no emoji)
             const shareTitle = track.title + (track.artist ? ' - ' + track.artist : '');
@@ -2300,7 +2340,7 @@
         
         function copyToClipboard(text, title) {
             navigator.clipboard.writeText(text).then(() => {
-                showShareFeedback('Link copied! 🔗');
+                showShareFeedback(sapText('linkCopied', 'Link copied! 🔗'));
             }).catch(() => {
                 // Fallback for older browsers
                 const textarea = document.createElement('textarea');
@@ -2311,7 +2351,7 @@
                 textarea.select();
                 document.execCommand('copy');
                 document.body.removeChild(textarea);
-                showShareFeedback('Link copied! 🔗');
+                showShareFeedback(sapText('linkCopied', 'Link copied! 🔗'));
             });
         }
         
@@ -2321,7 +2361,7 @@
             feedback.textContent = message;
             feedback.style.cssText = 'position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(40,167,69,0.95);color:#fff;padding:12px 20px;border-radius:25px;font-size:14px;font-weight:600;z-index:100;pointer-events:none;';
             
-            const coverSection = playerEl.querySelector('.sap-cover-section');
+            const coverSection = playerEl.querySelector('.sap-cover-carousel');
             if (coverSection) {
                 coverSection.appendChild(feedback);
                 setTimeout(() => feedback.remove(), 2000);
@@ -2329,7 +2369,7 @@
         }
         
         // === Volume Control ===
-        let currentVolume = parseFloat(localStorage.getItem('sap_volume')) || 0.7;
+        let currentVolume = parseFloat(sapStore.get('sap_volume')) || 0.7;
         let isMuted = false;
         let volumeDragging = false;
         
@@ -2375,7 +2415,7 @@
             currentVolume = vol;
             audio.volume = vol;
             isMuted = vol === 0;
-            localStorage.setItem('sap_volume', vol.toString());
+            sapStore.set('sap_volume', vol.toString());
             updateVolumeUI(vol);
         }
         
@@ -3041,9 +3081,9 @@
             const spinner = document.createElement('div');
             spinner.className = 'sap-loading-spinner';
             spinner.innerHTML = '<div class="sap-spinner"></div>';
-            spinner.style.cssText = 'position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:50;';
+            spinner.style.cssText = 'position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:50;pointer-events:none;';
             
-            const coverSection = playerEl.querySelector('.sap-cover-section');
+            const coverSection = playerEl.querySelector('.sap-cover-carousel');
             if (coverSection) coverSection.appendChild(spinner);
         }
         
@@ -3059,7 +3099,7 @@
             feedback.textContent = '⚠️ ' + message;
             feedback.style.cssText = 'position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(220,53,69,0.9);color:#fff;padding:10px 16px;border-radius:8px;font-size:13px;z-index:100;pointer-events:none;text-align:center;max-width:80%;';
             
-            const coverSection = playerEl.querySelector('.sap-cover-section');
+            const coverSection = playerEl.querySelector('.sap-cover-carousel');
             if (coverSection) {
                 coverSection.appendChild(feedback);
                 setTimeout(() => feedback.remove(), 3000);
@@ -3428,7 +3468,7 @@
         
         function toggleTimeDisplay() {
             showRemainingTime = !showRemainingTime;
-            localStorage.setItem('sap_show_remaining', showRemainingTime);
+            sapStore.set('sap_show_remaining', showRemainingTime);
             updateDuration();
         }
 

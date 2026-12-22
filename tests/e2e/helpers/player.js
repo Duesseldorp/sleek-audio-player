@@ -24,6 +24,16 @@ export class Player {
     this.nowPlaying = this.root.locator(".sap-now-playing");
     this.trackList = this.root.locator(".sap-track");
     this.repeatItem = this.root.locator(".sap-more-item.sap-repeat");
+    this.shareItem = this.root.locator(".sap-more-item.sap-menu-share");
+    // Messages the player shows over the cover; they exist only while shown
+    this.cover = this.root.locator(".sap-cover-carousel");
+    this.shareFeedback = this.cover.locator(".sap-share-feedback");
+    this.errorFeedback = this.cover.locator(".sap-error-feedback");
+  }
+
+  /** The playlist this player was rendered for (its data-playlist-id). */
+  async playlistId() {
+    return this.root.getAttribute("data-playlist-id");
   }
 
   async closeMoreMenu() {

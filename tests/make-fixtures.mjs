@@ -115,3 +115,13 @@ for (const [name, frequency] of [
   writeFileSync(file, makeWav(frequency));
   console.log(`wrote ${file}`);
 }
+
+// Stands in for the Umami tracker in the embed view: it records what the
+// player sends instead of sending it anywhere (see tests/mu-plugins/sap-e2e-umami.php)
+const umamiStub = join(OUT_DIR, "umami-stub.js");
+writeFileSync(
+  umamiStub,
+  "window.__umamiEvents = [];\n" +
+    "window.umami = { track: function (name, data) { window.__umamiEvents.push({ name: name, data: data }); } };\n"
+);
+console.log(`wrote ${umamiStub}`);

@@ -12,6 +12,8 @@
  *     over the rendered output exactly like a page builder would
  *   - page /no-player-page/ - must load zero plugin assets
  *   - page /player-mini/    - mini layout
+ *   - a second, a password-protected, a draft and a one-track playlist with
+ *     their pages, for the visibility, sharing and editor tests (see below)
  *
  * Test files are mapped into uploads by .wp-env.json.
  */
@@ -135,6 +137,49 @@ $no_player = sleekaudio_e2e_upsert(
     "This page contains no player at all.\n\nIt must not load any plugin assets."
 );
 
+// --- Content for the visibility, sharing and editor regression tests ---
+
+// A second playlist with its own titles: a shared link has to move the player
+// it names and leave the other one alone
+$second_tracks = array(
+    array_merge($tracks[0], array('title' => 'Second List One', 'spotify' => '')),
+    array_merge($tracks[1], array('title' => 'Second List Two', 'soundcloud' => '', 'downloadable' => false)),
+);
+$second_id = sleekaudio_e2e_upsert('e2e-second-list', 'sap_playlist', 'E2E Second List', '');
+update_post_meta($second_id, '_sap_tracks', $second_tracks);
+$two_lists_page = sleekaudio_e2e_upsert(
+    'player-two-lists',
+    'page',
+    'Two Playlists',
+    "First:\n\n[sleek_player id=\"{$playlist_id}\"]\n\nSecond:\n\n[sleek_player id=\"{$second_id}\"]"
+);
+
+// A password-protected playlist, on its own page and embedded elsewhere
+$protected_id = sleekaudio_e2e_upsert('e2e-protected', 'sap_playlist', 'E2E Protected', '');
+wp_update_post(array('ID' => $protected_id, 'post_password' => 'e2e-secret'));
+update_post_meta($protected_id, '_sap_tracks', array($tracks[0]));
+$protected_page = sleekaudio_e2e_upsert(
+    'player-protected',
+    'page',
+    'Player Protected',
+    "Protected page intro.\n\n[sleek_player id=\"{$protected_id}\"]"
+);
+
+// A draft playlist embedded on a published page
+$draft_id = sleekaudio_e2e_upsert('e2e-draft', 'sap_playlist', 'E2E Draft', '');
+wp_update_post(array('ID' => $draft_id, 'post_status' => 'draft', 'post_name' => 'e2e-draft'));
+update_post_meta($draft_id, '_sap_tracks', array($tracks[0]));
+$draft_page = sleekaudio_e2e_upsert(
+    'player-draft',
+    'page',
+    'Player Draft',
+    "Draft page intro.\n\n[sleek_player id=\"{$draft_id}\"]"
+);
+
+// One track, restored on every seed: the editor test deletes it
+$single_id = sleekaudio_e2e_upsert('e2e-single-track', 'sap_playlist', 'E2E Single Track', '');
+update_post_meta($single_id, '_sap_tracks', array($tracks[0]));
+
 flush_rewrite_rules(true);
 
 // WP-CLI has no $_SERVER['SERVER_SOFTWARE'], so WordPress does not consider
@@ -159,7 +204,7 @@ if ($written === false) {
 }
 
 WP_CLI::success(sprintf(
-    'Seeded: playlist #%d, pages: player #%d, mini #%d, legacy #%d, block #%d, two #%d, none #%d (permalinks: %s, .htaccess: %d bytes)',
+    'Seeded: playlist #%d, pages: player #%d, mini #%d, legacy #%d, block #%d, two #%d, none #%d; second #%d, protected #%d, draft #%d, single #%d (permalinks: %s, .htaccess: %d bytes)',
     $playlist_id,
     $player_page,
     $mini_page,
@@ -167,6 +212,10 @@ WP_CLI::success(sprintf(
     $block_page,
     $two_page,
     $no_player,
+    $second_id,
+    $protected_id,
+    $draft_id,
+    $single_id,
     get_option('permalink_structure'),
     (int) $written
 ));
