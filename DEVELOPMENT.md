@@ -160,7 +160,10 @@ as happened with `duration`):
 - Every saved field: individually sanitized (`sanitize_text_field`,
   `esc_url_raw`, `absint`, …)
 - Audio streaming tokens: HMAC-SHA256 via `wp_salt('auth')`, verified with
-  `hash_equals`, time-limited
+  `hash_equals`, time-limited; the endpoint serves audio attachments only
+- A playlist is rendered only for visitors who may see it: `render_player()`
+  asks `playlist_is_viewable()` (post type, status, password) before it reads
+  a single track. Any new output path for playlist data must do the same
 
 ### Plugin paths (learned the hard way in 2.6.1)
 
@@ -221,7 +224,7 @@ complies", not "it plays audio".
 ### End-to-end tests
 
 `tests/e2e/` drives a real browser against a real WordPress instance
-(`@wordpress/env` in Docker) on every push. 59 tests covering:
+(`@wordpress/env` in Docker) on every push. 74 tests covering:
 
 - **Playback**: starts, **track transitions at the end of a song** (the
   regression that shipped five times), next/previous, durations rendering
@@ -249,6 +252,15 @@ complies", not "it plays audio".
   carrying `?e2e_seo=yoast` or `?e2e_seo=aioseo`. The AIOSEO stand-in copies
   how its source prints tags (filters, empty values dropped, `esc_attr`) — if
   AIOSEO changes that, the stand-in has to follow
+- **Regressions from the 2.16.0 review** (`regressions.spec.js`): messages over
+  the cover really appear (share confirmation, load error), share links name
+  playlist and track and keep the page's query string, a shared link moves
+  only the player it names, the player starts with `localStorage` blocked,
+  protected and draft playlists stay hidden from visitors (and are still
+  previewed for editors), the last track of a playlist can be deleted, and the
+  embed view loads the configured Umami script.
+  `tests/mu-plugins/sap-e2e-umami.php` configures Umami only on requests
+  carrying `?e2e_umami=1`
 - **Labels**: no menu label is empty or renders `undefined`, every control has
   a non-empty accessible name, the track count uses the plural form. The suite
   runs in English, so it guards the plumbing, not the German wording — that
@@ -256,8 +268,9 @@ complies", not "it plays audio".
 
 Still uncovered on purpose: visualizers, adaptive colours, cover carousel and
 swipe gestures — visual behaviour makes brittle tests. Uncovered and worth
-adding later: URL protection with expired tokens, resume playback, and pure
-PHP logic (validation, schema, token verification), which belongs in PHPUnit
+adding later: URL protection (expired tokens, the audio-only check and range
+handling of the streaming endpoint - the seeded tracks are plain URLs without
+attachments), resume playback, and pure PHP logic (validation, schema, token verification), which belongs in PHPUnit
 rather than a browser.
 
 Two rules learned the hard way:

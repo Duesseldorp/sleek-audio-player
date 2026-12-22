@@ -125,6 +125,13 @@ class SleekAudio_Player {
             return $content;
         }
         
+        // A protected playlist shows WordPress' password form and nothing
+        // else. $content is that form here, and the player - with every
+        // audio URL in its markup - used to be printed above it.
+        if (post_password_required($post)) {
+            return $content;
+        }
+
         // Generate player HTML
         $player = $this->render_player(array('id' => $post->ID));
         
@@ -264,6 +271,10 @@ class SleekAudio_Player {
 
         $playlist_post = get_post($playlist_id);
         if (!$playlist_post || $playlist_post->post_type !== 'sap_playlist' || $playlist_post->post_status !== 'publish') {
+            return null;
+        }
+        // Track titles and covers of a protected playlist stay behind its password
+        if (post_password_required($playlist_post)) {
             return null;
         }
 
@@ -696,21 +707,33 @@ class SleekAudio_Player {
         $tracks = get_post_meta($id, '_sap_tracks', true);
         $track_count = is_array($tracks) ? count($tracks) : 0;
         
+        // Same string as the player's own track count, so the editor preview
+        // is translated wherever the player is
+        /* translators: %s is the number of tracks in the playlist */
+        $count_label = sprintf(_n('%s Track', '%s Tracks', $track_count, 'sleek-audio-player'), number_format_i18n($track_count));
+
         return sprintf(
             '<div style="text-align:left;color:#ccc;font-size:13px;">
                 <strong style="color:#fff;">%s</strong><br>
-                <span style="opacity:0.7;">%d Track%s</span>
+                <span style="opacity:0.7;">%s</span>
             </div>',
             esc_html($playlist->post_title),
-            $track_count,
-            $track_count !== 1 ? 's' : ''
+            esc_html($count_label)
         );
     }
     
     /**
      * Generate secure token for audio streaming
      */
-    public static function generate_stream_token($attachment_id, $expiry = 3600) {
+    public static function generate_stream_token($attachment_id, $expiry = 0) {
+        if (!$expiry) {
+            // The token is printed into the page, so it has to outlive that
+            // page: a page cache serves the same HTML for hours, and a tab
+            // stays open through a whole evening. With one hour, playback
+            // died silently on both. A site with a longer cache lifetime
+            // raises this to match.
+            $expiry = (int) apply_filters('sleekaudio_stream_token_lifetime', DAY_IN_SECONDS);
+        }
         $secret = wp_salt('auth');
         $expires = time() + $expiry;
         $data = $attachment_id . '|' . $expires;
@@ -755,6 +778,43 @@ class SleekAudio_Player {
     }
     
     /**
+     * Resolve a Range header against a file size.
+     *
+     * Understands the three single-range forms a media element sends:
+     * "bytes=100-199", "bytes=100-" and the suffix form "bytes=-500".
+     *
+     * @param string $header    The Range header.
+     * @param int    $file_size Size of the file in bytes.
+     * @return array|null First and last byte position, or null if the range
+     *                    cannot be satisfied.
+     */
+    public static function parse_byte_range($header, $file_size) {
+        if ($file_size <= 0 || !preg_match('/^bytes=(\d*)-(\d*)$/', trim($header), $matches)) {
+            return null;
+        }
+        if ($matches[1] === '' && $matches[2] === '') {
+            return null;
+        }
+
+        if ($matches[1] === '') {
+            // Suffix form: the last N bytes
+            $length = intval($matches[2]);
+            if ($length <= 0) {
+                return null;
+            }
+            return array(max(0, $file_size - $length), $file_size - 1);
+        }
+
+        $start = intval($matches[1]);
+        $end = $matches[2] === '' ? $file_size - 1 : min(intval($matches[2]), $file_size - 1);
+        if ($start >= $file_size || $start > $end) {
+            return null;
+        }
+
+        return array($start, $end);
+    }
+
+    /**
      * Handle audio streaming requests
      */
     public function handle_audio_stream() {
@@ -776,27 +836,31 @@ class SleekAudio_Player {
             die('File not found');
         }
         
+        // This endpoint exists for the player's audio. The attachment ID in a
+        // track comes from the playlist editor's form, so without this check
+        // anyone who may edit a playlist could have any upload served here.
         $mime_type = get_post_mime_type($attachment_id);
+        if (!$mime_type || strpos($mime_type, 'audio/') !== 0) {
+            status_header(404);
+            die('File not found');
+        }
+
         $file_size = filesize($file_path);
-        $file_name = basename($file_path);
         
         // Handle range requests for seeking
         $start = 0;
         $end = $file_size - 1;
         
         if (isset($_SERVER['HTTP_RANGE'])) {
-            $range = sanitize_text_field(wp_unslash($_SERVER['HTTP_RANGE']));
-            if (preg_match('/^bytes=(\d+)-(\d*)$/', $range, $matches)) {
-                $start = min(intval($matches[1]), $file_size - 1);
-                if (!empty($matches[2])) {
-                    $end = min(intval($matches[2]), $file_size - 1);
-                }
-                // Validate range
-                if ($start > $end || $start < 0) {
-                    status_header(416); // Range Not Satisfiable
-                    die('Invalid range');
-                }
+            $range = self::parse_byte_range(sanitize_text_field(wp_unslash($_SERVER['HTTP_RANGE'])), $file_size);
+            if (!$range) {
+                // Answering 206 with the whole file, as before, told the
+                // browser it had received the part it asked for
+                status_header(416); // Range Not Satisfiable
+                header("Content-Range: bytes */$file_size");
+                die('Invalid range');
             }
+            list($start, $end) = $range;
             
             status_header(206);
             header("Content-Range: bytes $start-$end/$file_size");
@@ -837,6 +901,44 @@ class SleekAudio_Player {
     }
     
     /**
+     * Load the Umami script in the embed view.
+     *
+     * An embedded player runs in an iframe on someone else's site, where the
+     * site's own Umami snippet does not exist. The settings page asks for a
+     * script URL and website ID for exactly this case; until 2.16.0 both
+     * were saved and never used, so embedded players tracked nothing.
+     * Only here: on the site itself the theme's snippet is already loaded.
+     */
+    private function enqueue_umami_script() {
+        if (!get_option('sap_umami_tracking', false)) {
+            return;
+        }
+
+        $script_url = esc_url_raw(get_option('sap_umami_script_url', ''));
+        if (!$script_url || !get_option('sap_umami_website_id', '')) {
+            return;
+        }
+
+        wp_enqueue_script('sleekaudio-umami', $script_url, array(), SLEEKAUDIO_VERSION, true);
+        add_filter('script_loader_tag', array($this, 'add_umami_attributes'), 10, 2);
+    }
+
+    /**
+     * Give the Umami script tag the website ID it reads its target from.
+     *
+     * @param string $tag    The script tag.
+     * @param string $handle The script's handle.
+     * @return string
+     */
+    public function add_umami_attributes($tag, $handle) {
+        if ($handle !== 'sleekaudio-umami') {
+            return $tag;
+        }
+        $website_id = get_option('sap_umami_website_id', '');
+        return str_replace(' src=', ' defer data-website-id="' . esc_attr($website_id) . '" src=', $tag);
+    }
+
+    /**
      * Handle Embed View
      */
     public function handle_embed() {
@@ -853,6 +955,7 @@ class SleekAudio_Player {
         
         // Enqueue assets
         $this->enqueue_assets();
+        $this->enqueue_umami_script();
         
         // Get layout parameter
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- public read-only embed view parameter, whitelisted against $valid_layouts below
@@ -1261,6 +1364,7 @@ class SleekAudio_Player {
                 'adaptiveOn' => __('Adaptive Colors: On', 'sleek-audio-player'),
                 'adaptiveOff' => __('Adaptive Colors: Off', 'sleek-audio-player'),
                 'copied' => __('✓ Copied!', 'sleek-audio-player'),
+                'linkCopied' => __('Link copied! 🔗', 'sleek-audio-player'),
 
                 // Visualizer names, shown when cycling with a double-click
                 'vizBars' => __('Bars', 'sleek-audio-player'),
@@ -1611,6 +1715,12 @@ class SleekAudio_Player {
                 }
             }
             update_post_meta($post_id, '_sap_tracks', $tracks);
+        } else {
+            // The nonce above only exists in the Tracks meta box, so this is
+            // that form with its last row removed. A form without rows sends
+            // no sap_tracks at all, and skipping the save kept the old list:
+            // the last track of a playlist could not be deleted.
+            update_post_meta($post_id, '_sap_tracks', array());
         }
     }
 
@@ -1726,6 +1836,29 @@ class SleekAudio_Player {
     }
     
     /**
+     * Whether the current visitor may see this playlist.
+     *
+     * A shortcode or block can name any post ID, so the player has to apply
+     * the rules WordPress applies to the playlist's own page: published, or
+     * readable by this user (which keeps previews of drafts and private
+     * playlists working for their editors), never from the trash, and not
+     * while its password is outstanding.
+     *
+     * @param int $post_id Playlist ID.
+     * @return bool
+     */
+    private function playlist_is_viewable($post_id) {
+        $playlist = get_post($post_id);
+        if (!$playlist || $playlist->post_type !== 'sap_playlist' || $playlist->post_status === 'trash') {
+            return false;
+        }
+        if ($playlist->post_status !== 'publish' && !current_user_can('read_post', $post_id)) {
+            return false;
+        }
+        return !post_password_required($playlist);
+    }
+
+    /**
      * Shortcode: [sleek_player id="123" layout="wide" autoplay="true"]
      */
     public function render_player($atts) {
@@ -1738,6 +1871,13 @@ class SleekAudio_Player {
         $post_id = intval($atts['id']);
         if (!$post_id) {
             return '<p>' . __('No playlist ID specified.', 'sleek-audio-player') . '</p>';
+        }
+
+        // Nothing at all rather than a notice: to a visitor a playlist that
+        // is not theirs to see does not exist
+        if (!$this->playlist_is_viewable($post_id)) {
+            sleekaudio_log('Playlist not viewable for this visitor', $post_id);
+            return '';
         }
 
         $tracks = get_post_meta($post_id, '_sap_tracks', true);

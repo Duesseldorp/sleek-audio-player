@@ -296,6 +296,10 @@ msgstr "Adaptive Farben: Aus"
 msgid "✓ Copied!"
 msgstr "✓ Kopiert!"
 
+#: includes/class-player.php:1367
+msgid "Link copied! 🔗"
+msgstr "Link kopiert! 🔗"
+
 #: includes/class-player.php:1067
 msgid "Bars"
 msgstr "Balken"

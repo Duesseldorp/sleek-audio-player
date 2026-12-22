@@ -11,7 +11,7 @@ Built for music, podcasts and playlists – with strong UX, clean SEO and reliab
 
 👉 Product page & background: https://www.duesseldorp.de/sleek-audio-player/
 
-**Current Version:** 2.15.0
+**Current Version:** 2.16.0
 
 ---
 
@@ -203,6 +203,26 @@ What is checked, how, and what is not — so the claim can be judged rather than
 This is deliberately not a claim of WCAG 2.1 AA conformance. It is a list of what is checked and what is not.
 
 ## Changelog
+
+### Version 2.16.0 (2026-12-22)
+
+Fixes from a code review of 2.15.0. Most of these failed silently, which is why they survived: a message that never appeared, a setting that did nothing, a list that was not saved.
+
+- **Messages over the cover appear again.** The error message for a track that cannot be loaded, the loading spinner, "Link copied!" after sharing and the visualizer name were appended to `.sap-cover-section`, an element the markup does not contain. They now go to `.sap-cover-carousel`. A failed track used to stay silent without any explanation
+- **Playlists that are not public stay hidden.** `render_player()` checked neither post type, status nor password. A password-protected playlist printed its player, audio URLs included, above the password form, and a shortcode or block could show a draft, private or trashed playlist to any visitor. Editors still see their own drafts and private playlists; a protected playlist is also kept out of share previews
+- **The Umami script URL and website ID are used.** Both were saved by the settings page and read nowhere. The embed view (`?embed=1`) now loads the script with its `data-website-id`, which is what the settings page promised for players embedded on other sites. Pages of the site itself are unchanged: there the site's own Umami snippet is expected
+- **The share event respects the tracking switch.** It called Umami directly and was sent even with tracking switched off
+- **The last track of a playlist can be deleted.** A form without track rows sends no track field, and the save was skipped, so the old list stayed
+- **URL protection:**
+  - Tokens are valid for 24 hours instead of one. They are printed into the page, so a page cache or a tab left open made playback stop after an hour. Sites with a longer cache lifetime can raise it with the filter `sleekaudio_stream_token_lifetime`
+  - The streaming endpoint serves audio attachments only. The attachment ID comes from the playlist editor's form, so anyone allowed to edit a playlist could have any upload served
+  - An unsatisfiable or malformed `Range` header is answered with 416 instead of 206 and the whole file; the suffix form (`bytes=-500`) is supported
+- **Blocked browser storage no longer stops the player.** `localStorage` throws when the browser blocks site data, common for a player in an iframe on another site. The first read aborted start-up; all access now goes through a wrapper that falls back to the defaults
+- **Shared links:**
+  - On a page with several players only the player named by `?playlist=` follows the link. All of them used to jump to track N, scroll and start
+  - The page's own query string is kept. On sites with plain permalinks (`?page_id=12`) a shared link used to open the front page
+- **Translations:** "Link copied!" in the player and the track count in the block editor preview were hardcoded English
+- 15 new end-to-end tests cover all of the above except the streaming endpoint, which needs real attachments (see DEVELOPMENT.md)
 
 ### Version 2.15.0 (2026-09-14)
 
