@@ -5,7 +5,7 @@ Author URI: https://www.duesseldorp.de
 Plugin URI: https://www.duesseldorp.de/sleek-audio-player
 Tags: audio, music, player, playlist, mp3
 Requires at least: 5.0
-Tested up to: 7.1
+Tested up to: 7.2
 Stable tag: 2.16.0
 Requires PHP: 7.4
 License: GPLv2 or later
@@ -284,6 +284,7 @@ This is not a claim of WCAG 2.1 AA conformance - it is a list of what is verifie
 * 🧱 The player starts even when the browser blocks site storage, as it often does for embedded players
 * 🔗 On a page with several players, a shared link moves only the player it names. Shared links keep the page's own query string, which fixes them on sites with plain permalinks
 * 🌍 "Link copied!" and the track count in the block editor preview are translatable
+* ✅ Tested with WordPress 7.2
 
 = 2.15.0 =
 * 🖼️ With All in One SEO, a shared song shows that song again: its title and cover instead of the page. The player hands both to the tags AIOSEO prints, so there is still exactly one preview image
